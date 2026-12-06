@@ -7,12 +7,12 @@
 <style>
   :root, [data-theme=dark]{
     --bg:#111215; --card:#1a1c20; --ink:#e9e9ec; --muted:#9a9ca4; --line:#2b2e34; --head:#1f2126;
-    --weekend:#16181b; --blank:#141518; --today:#3b3420; --todayink:#ffd76a; --alt:#24272d;
+    --weekend:#16181b; --hatch:rgba(255,255,255,.07); --blank:#141518; --today:#3b3420; --todayink:#ffd76a; --alt:#24272d;
     --accent:#6ea8ff; --input:#14161a; --panel:#17191d; --shadow:0 10px 40px rgba(0,0,0,.5); --edge:#8aa6d6;
   }
   [data-theme=light]{
     --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e4e2dd; --head:#fbfaf8;
-    --weekend:#faf9f7; --blank:#f2f1ee; --today:#fff1c9; --todayink:#7a5600; --alt:#efede7;
+    --weekend:#faf9f7; --hatch:rgba(0,0,0,.07); --blank:#f2f1ee; --today:#fff1c9; --todayink:#7a5600; --alt:#efede7;
     --accent:#2f5d8a; --input:#fff; --panel:#fff; --shadow:0 10px 40px rgba(0,0,0,.18); --edge:#2f5d8a;
   }
   *{box-sizing:border-box}
@@ -79,6 +79,8 @@
   .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:58px}
   .day{grid-row:1/-1;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0;background:var(--card);position:relative;cursor:pointer}
   .day.we{background:var(--weekend)}
+  /* "Mark weekend" setting: hatch weekend days so they stand out (on top of today/alt-month shading) */
+  body.wemark .weeks .day.we{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 6px)}
   .day.blank,.day.out{background:var(--blank)}
   .day.today{background:var(--today)}
   .num{font-size:calc(11px * var(--fs,1));line-height:1;color:var(--muted);padding:var(--numpad,2px) 5px 0;white-space:nowrap;overflow:hidden}
@@ -143,6 +145,10 @@
   .picker input.hexin{grid-column:1/-1;width:100%;font-family:ui-monospace,Consolas,monospace;padding:5px 8px}
   .picker input.hexin.bad{border-color:#e57373}
   .row .picker{flex-basis:100%}
+  .wedays{display:flex;gap:3px}
+  .wedays button{width:30px;padding:4px 0;font-size:12px}
+  .wedays button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .row label.chk{min-width:0;display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
   .calmsg{grid-column:2/4;font-size:12px;color:var(--muted);margin-top:-2px}
   .calmsg.err{color:#ff8a80}
   [data-theme=light] .calmsg.err{color:#b3261e}
@@ -188,7 +194,7 @@
     .nav,#status,#panel,#scrim{display:none}
     html,body{background:#fff;color:#000}
     #months{grid-template-columns:repeat(3,1fr);gap:10px}
-    .ev,.day.pto,.day.hol,.day.ol::after{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .ev,.day.we,.day.pto,.day.hol,.day.ol::after{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
 </head>
@@ -230,6 +236,7 @@
       <div class="row"><label for="ctitle">Title</label><input type="text" id="ctitle" placeholder="Calendar Binoculars" style="flex:1"></div>
       <div class="row"><label for="start">Start month</label><input type="month" id="start"></div>
       <div class="row"><label for="wkst">Week starts</label><select id="wkst"><option value="0">Sunday</option><option value="1">Monday</option></select></div>
+      <div class="row"><label>Weekend</label><span class="wedays" id="weDays" title="Click the days that are the weekend; the rest are work days."></span><label class="chk" title="Hatch weekend days so they stand out"><input type="checkbox" id="weMark"> Mark</label></div>
       <div class="row" id="ptoRow"><label for="ptoTitle">PTO title</label><input type="text" id="ptoTitle" placeholder="e.g. PTO" style="flex:1" title="All-day events whose title is exactly this shade the day (in the color on the right) instead of showing a bubble. Works for every calendar, shown or hidden."><button class="swatchbtn" id="ptoSwatch" title="PTO shading color" aria-label="PTO shading color"></button></div>
       <div class="row" id="holRow"><label for="holTitle">Holiday title</label><input type="text" id="holTitle" placeholder="e.g. Holiday" style="flex:1" title="All-day events whose title is exactly this shade the day (in the color on the right) instead of showing a bubble. Works for every calendar, shown or hidden."><button class="swatchbtn" id="holSwatch" title="Holiday shading color" aria-label="Holiday shading color"></button></div>
       <div class="row" id="hlRow"><label for="hlText">Highlight</label><input type="text" id="hlText" placeholder="Keyword, e.g. conf* or launch" style="flex:1" title="All-day events whose title contains this text (case-sensitive; * matches anything, ? one character) use the color on the right, whatever calendar they come from."><button class="swatchbtn" id="hlSwatch" title="Highlight color" aria-label="Highlight color"></button></div>
@@ -263,7 +270,7 @@
 <script>
 /* ================= CONFIG ================= */
 // Kept in sync with the VERSION file by .githooks/pre-commit. Don't edit by hand.
-const APP_VERSION = "2.0.15";
+const APP_VERSION = "2.0.16";
 // Fallback CORS relays, used only when there's no API key (or for non-Google feeds).
 const PROXIES = [
   u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
@@ -572,7 +579,8 @@ async function loadConfigFile(){
 
 /* ---------- state ---------- */
 const HL_DEFAULT="#F09300", PTO_DEFAULT="#B39DDB", HOL_DEFAULT="#33B679";   // Mango, Wisteria, Sage
-let cfg = {accounts:[], title:"", wkst:0, pto:"", ptoColor:PTO_DEFAULT, hol:"", holColor:HOL_DEFAULT, hlText:"", hlColor:HL_DEFAULT};   // the browser's own accounts: [{name,key,cals:[{url,color,hidden}]}]
+const WE_DEFAULT=[0,6];   // weekday numbers (0 = Sunday) that are the weekend
+let cfg = {accounts:[], title:"", wkst:0, weDays:WE_DEFAULT, weMark:false, pto:"", ptoColor:PTO_DEFAULT, hol:"", holColor:HOL_DEFAULT, hlText:"", hlColor:HL_DEFAULT};   // the browser's own accounts: [{name,key,cals:[{url,color,hidden}]}]
 let fileCfg = null;                          // from config.yaml (read-only): {title, accounts}
 const allAccounts = () => [...(fileCfg?fileCfg.accounts:[]), ...cfg.accounts];
 const allCals = () => allAccounts().flatMap(a=>a.cals);
@@ -604,7 +612,7 @@ function saveSettings(){
   const accounts=cfg.accounts
     .map(a=>({name:a.name||"", key:a.key.trim(), cals:a.cals.filter(c=>c.url.trim()).map(c=>({url:c.url,color:c.color,hidden:!!c.hidden}))}))
     .filter(a=>a.key||a.cals.length);
-  store.set(LS_SETTINGS, JSON.stringify({accounts, title:cfg.title, wkst:cfg.wkst, pto:cfg.pto, ptoColor:cfg.ptoColor, hol:cfg.hol, holColor:cfg.holColor, hlText:cfg.hlText, hlColor:cfg.hlColor}));
+  store.set(LS_SETTINGS, JSON.stringify({accounts, title:cfg.title, wkst:cfg.wkst, weDays:cfg.weDays, weMark:cfg.weMark, pto:cfg.pto, ptoColor:cfg.ptoColor, hol:cfg.hol, holColor:cfg.holColor, hlText:cfg.hlText, hlColor:cfg.hlColor}));
   store.del(LS_SETTINGS_V2);
 }
 // After removing things: save, or clear saved settings once no calendars are left
@@ -635,6 +643,20 @@ function renderAccounts(){
   cfg.accounts.forEach((a,ai)=>list.appendChild(accountBox(a,ai)));
   renderHL();
 }
+// Weekend day toggles, in week order (follows "Week starts")
+function renderWeekend(){
+  const box=$("weDays"); box.replaceChildren();
+  const names=["Su","Mo","Tu","We","Th","Fr","Sa"], full=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  for(let k=0;k<7;k++){
+    const wd=(k+cfg.wkst)%7, on=cfg.weDays.includes(wd);
+    const b=document.createElement("button"); b.textContent=names[wd]; b.title=full[wd]+(on?": weekend":": work day");
+    b.setAttribute("aria-pressed",String(on));
+    b.onclick=()=>{ cfg.weDays=on?cfg.weDays.filter(x=>x!==wd):[...cfg.weDays,wd].sort(); saveSettings(); renderWeekend(); render(); };
+    box.appendChild(b);
+  }
+  $("weMark").checked=cfg.weMark;
+}
+function normWeDays(v){ return Array.isArray(v) ? [...new Set(v.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<7))].sort() : WE_DEFAULT; }
 // Highlight, PTO and holiday colors: each swatch shows its color; clicking it toggles the same picker calendars use
 let hlPickerOpen=false, ptoPickerOpen=false, holPickerOpen=false;
 function renderHL(){
@@ -931,7 +953,7 @@ function weekRow(days, map, todayDN, pto, hol){
     const c=document.createElement("div"); c.style.gridColumn=String(i+1);
     if(d.dn==null){ c.className="day "+(d.cls||"blank"); row.appendChild(c); return; }
     const wd=wdOf(d.dn);
-    c.className="day"+((wd===0||wd===6)?" we":"")+(d.dn===todayDN?" today":"")+(pto.has(d.dn)?" pto":"")+(hol.has(d.dn)?" hol":"")+(d.cls?" "+d.cls:"");
+    c.className="day"+(cfg.weDays.includes(wd)?" we":"")+(d.dn===todayDN?" today":"")+(pto.has(d.dn)?" pto":"")+(hol.has(d.dn)?" hol":"")+(d.cls?" "+d.cls:"");
     const k=kind(i);
     if(k){
       c.classList.add("ol", kind(i+1)===k?"jR":"oR");
@@ -955,6 +977,7 @@ function weekRow(days, map, todayDN, pto, hol){
 
 function render(){
   const wkst=cfg.wkst;
+  document.body.classList.toggle("wemark",cfg.weMark);
   document.documentElement.style.setProperty("--pto",ptoTint(cfg.ptoColor));
   document.documentElement.style.setProperty("--hol",ptoTint(cfg.holColor));
   document.documentElement.style.setProperty("--ptoLine",ptoTint(cfg.ptoColor,true));
@@ -1154,7 +1177,8 @@ $("prevPage").onclick=()=>shift(-numMonths);
 $("nextPage").onclick=()=>shift(numMonths);
 $("thisMonth").onclick=()=>{ const n=new Date(); startY=n.getFullYear(); startM=n.getMonth(); shift(0); };
 $("start").onchange=e=>{ const m=/^(\d{4})-(\d{2})$/.exec(e.target.value); if(m){ startY=+m[1]; startM=+m[2]-1; shift(0);} };
-$("wkst").onchange=e=>{ cfg.wkst=+e.target.value; saveSettings(); render(); };
+$("wkst").onchange=e=>{ cfg.wkst=+e.target.value; saveSettings(); renderWeekend(); render(); };
+$("weMark").onchange=e=>{ cfg.weMark=e.target.checked; saveSettings(); render(); };
 $("theme").onchange=e=>setTheme(e.target.value);
 $("fontsize").onchange=e=>setFont(e.target.value);
 $("monthsSel").onchange=e=>setMonths(e.target.value);
@@ -1210,11 +1234,11 @@ document.addEventListener("keydown",e=>{
 let rT; window.addEventListener("resize",()=>{ clearTimeout(rT); rT=setTimeout(()=>{ hidePop(); render(); },150); });
 $("forget").onclick=()=>{
   store.del(LS_SETTINGS); store.del(LS_SETTINGS_V2); store.del(LS_HIDDEN_CFG);
-  cfg={accounts:[],title:"",wkst:0,pto:"",ptoColor:PTO_DEFAULT,hol:"",holColor:HOL_DEFAULT,hlText:"",hlColor:HL_DEFAULT}; fileCals=[]; loaded=[]; apiRange=null;
+  cfg={accounts:[],title:"",wkst:0,weDays:WE_DEFAULT,weMark:false,pto:"",ptoColor:PTO_DEFAULT,hol:"",holColor:HOL_DEFAULT,hlText:"",hlColor:HL_DEFAULT}; fileCals=[]; loaded=[]; apiRange=null;
   allCals().forEach(c=>c.hidden=false);
   if(!fileCfg) cfg.accounts.push(newAccount());
   $("ctitle").value=""; $("wkst").value="0"; $("ptoTitle").value=""; $("holTitle").value=""; $("hlText").value=""; hlPickerOpen=ptoPickerOpen=holPickerOpen=false;
-  renderAccounts(); render(); status("Saved settings cleared.");
+  renderWeekend(); renderAccounts(); render(); status("Saved settings cleared.");
   if(fileCfg) loadAll();                 // calendars from config.yaml stay
 };
 $("file").onchange=async e=>{
@@ -1242,12 +1266,12 @@ mq.addEventListener ? mq.addEventListener("change",render) : mq.addListener(rend
   const saved=loadSettings();
   if(saved){ cfg={
     accounts:saved.accounts.map(a=>({name:a.name||"", key:a.key||"", cals:(a.cals||[]).map(c=>({url:c.url||"", color:c.color||PALETTE[0], hidden:!!c.hidden}))})),
-    title:saved.title||"", wkst:+saved.wkst||0, pto:saved.pto||"", ptoColor:normHex(saved.ptoColor)||PTO_DEFAULT, hol:saved.hol||"", holColor:normHex(saved.holColor)||HOL_DEFAULT, hlText:saved.hlText||"", hlColor:normHex(saved.hlColor)||HL_DEFAULT}; }
+    title:saved.title||"", wkst:+saved.wkst||0, weDays:normWeDays(saved.weDays), weMark:!!saved.weMark, pto:saved.pto||"", ptoColor:normHex(saved.ptoColor)||PTO_DEFAULT, hol:saved.hol||"", holColor:normHex(saved.holColor)||HOL_DEFAULT, hlText:saved.hlText||"", hlColor:normHex(saved.hlColor)||HL_DEFAULT}; }
   let cfgErr=null;
   try{ fileCfg=await loadConfigFile(); }catch(e){ cfgErr="config.yaml: "+e.message; }
   if(!cfg.accounts.length && !fileCfg) cfg.accounts.push(newAccount());
   $("ctitle").value=cfg.title; $("ctitle").placeholder=defaultTitle(); $("wkst").value=String(cfg.wkst); $("ptoTitle").value=cfg.pto; $("holTitle").value=cfg.hol; $("hlText").value=cfg.hlText;
-  renderAccounts();
+  renderWeekend(); renderAccounts();
   render();
   checkForUpdate();
   if(cfgErr){ status(cfgErr,true); openPanel(); if(allCals().some(c=>c.url.trim())) loadAll(); return; }

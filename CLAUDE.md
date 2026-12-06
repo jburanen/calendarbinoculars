@@ -43,7 +43,7 @@ docker compose up -d                              # http://localhost:8082
 ## How the app works
 
 - **Settings live in the browser's `localStorage`** (`adc.*` keys). `adc.settings.v3` holds
-  `{accounts:[{name,key,cals:[{url,color,hidden}]}], title, wkst, pto, ptoColor, hol, holColor, hlText, hlColor}`. Each account's
+  `{accounts:[{name,key,cals:[{url,color,hidden}]}], title, wkst, weDays, weMark, pto, ptoColor, hol, holColor, hlText, hlColor}`. Each account's
   calendars load with that account's API key. The older `adc.settings.v2` format
   (`{key,cals}`) is migrated into a single account. Theme, text size and month count have
   their own keys. Settings are saved only once some account has an API key and there is at
@@ -69,6 +69,9 @@ docker compose up -d                              # http://localhost:8082
 - Each run of PTO (or holiday) days in a week row gets a 2px outline (`--ptoLine` / `--holLine`,
   a stronger `ptoTint(color, true)`) around its outer edge, drawn by a `.day.ol::after` overlay.
   Only left/right neighbors join up (`weekRow()`); every row keeps its own top and bottom edge.
+- **Weekend:** `cfg.weDays` (weekday numbers, 0 = Sunday; default `[0,6]`) decides which days get
+  `.day.we`, the subtle weekend background. `cfg.weMark` adds `body.wemark`, which also hatches
+  those days (`--hatch`), on mobile too. `renderWeekend()` draws the day toggles in week order.
 - **Highlight:** an all-day event whose title contains `cfg.hlText` (case-sensitive; `*` and `?` are
   wildcards, see `hlMatcher()`) is drawn in `cfg.hlColor`, whatever its calendar. PTO wins over
   it, and hidden calendars stay hidden. `colorPicker(cur, pick)` is shared with calendar colors.
