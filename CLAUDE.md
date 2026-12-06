@@ -43,7 +43,7 @@ docker compose up -d                              # http://localhost:8082
 ## How the app works
 
 - **Settings live in the browser's `localStorage`** (`adc.*` keys). `adc.settings.v3` holds
-  `{accounts:[{name,key,cals:[{url,color,hidden}]}], title, wkst, pto, ptoColor, hlText, hlColor}`. Each account's
+  `{accounts:[{name,key,cals:[{url,color,hidden}]}], title, wkst, pto, ptoColor, hol, holColor, hlText, hlColor}`. Each account's
   calendars load with that account's API key. The older `adc.settings.v2` format
   (`{key,cals}`) is migrated into a single account. Theme, text size and month count have
   their own keys. Settings are saved only once some account has an API key and there is at
@@ -64,6 +64,12 @@ docker compose up -d                              # http://localhost:8082
   is not drawn as a bubble; `buildDayMap()` adds its days to a `pto` set instead, and those
   `.day` cells get `.pto` shading: `cfg.ptoColor` blended into the day background (`ptoTint()`,
   set as `--pto` on every render). This scans every loaded calendar, hidden ones too.
+- **Holidays** work the same way: `cfg.hol` / `cfg.holColor` → a `hol` set, `.day.hol`, `--hol`.
+  If an event matches both titles, PTO wins; if a day has both, its PTO shading wins.
+- Each run of adjacent PTO (or holiday) days gets a 2px outline (`--ptoLine` / `--holLine`, a
+  stronger `ptoTint(color, true)`) around its outer edge only. `weekRow()` works out which sides
+  to draw from the neighbors at ±1 and ±7 days that are in the same grid (`sh.lo`–`sh.hi`), and
+  draws them with a `.day.ol::after` overlay.
 - **Highlight:** an all-day event whose title contains `cfg.hlText` (case-sensitive; `*` and `?` are
   wildcards, see `hlMatcher()`) is drawn in `cfg.hlColor`, whatever its calendar. PTO wins over
   it, and hidden calendars stay hidden. `colorPicker(cur, pick)` is shared with calendar colors.
