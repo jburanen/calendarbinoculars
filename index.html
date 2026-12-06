@@ -119,7 +119,7 @@
 
   /* settings panel */
   #scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
-  #panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--panel);border-left:1px solid var(--line);
+  #panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);
          box-shadow:var(--shadow);transform:translateX(105%);transition:transform .22s ease;z-index:21;display:flex;flex-direction:column}
   body.open #scrim{opacity:1;pointer-events:auto}
   body.open #panel{transform:none}
@@ -145,10 +145,10 @@
   .picker input.hexin{grid-column:1/-1;width:100%;font-family:ui-monospace,Consolas,monospace;padding:5px 8px}
   .picker input.hexin.bad{border-color:#e57373}
   .row .picker{flex-basis:100%}
-  .wedays{display:flex;gap:3px}
-  .wedays button{width:30px;padding:4px 0;font-size:12px}
+  .wedays{display:flex;gap:3px;flex:1;min-width:0}
+  .wedays button{flex:1;min-width:0;max-width:40px;padding:5px 0;font-size:12px}
   .wedays button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
-  .row label.chk{min-width:0;display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
+  .row input[type=checkbox]{width:18px;height:18px;margin:0}
   .calmsg{grid-column:2/4;font-size:12px;color:var(--muted);margin-top:-2px}
   .calmsg.err{color:#ff8a80}
   [data-theme=light] .calmsg.err{color:#b3261e}
@@ -189,6 +189,15 @@
     .nav button.chev{padding:0 6px;min-width:30px}
     .nav .lbl{display:none}
     #singleCol{display:none}          /* mobile is always one continuous column */
+    /* settings: controls fill the row after the label, so the rows line up */
+    .pbody{padding:4px 12px 16px}
+    .row label{min-width:96px}
+    .row>input:not([type=checkbox]),.row>select{flex:1;min-width:0}
+    .acct{padding:8px 8px 4px}
+  }
+  /* Phones/tablets zoom into any field under 16px when it's focused, and don't zoom back out */
+  @media (max-width:768px), (pointer:coarse){
+    input,select,textarea{font-size:16px}
   }
   @media print{
     .nav,#status,#panel,#scrim{display:none}
@@ -236,7 +245,8 @@
       <div class="row"><label for="ctitle">Title</label><input type="text" id="ctitle" placeholder="Calendar Binoculars" style="flex:1"></div>
       <div class="row"><label for="start">Start month</label><input type="month" id="start"></div>
       <div class="row"><label for="wkst">Week starts</label><select id="wkst"><option value="0">Sunday</option><option value="1">Monday</option></select></div>
-      <div class="row"><label>Weekend</label><span class="wedays" id="weDays" title="Click the days that are the weekend; the rest are work days."></span><label class="chk" title="Hatch weekend days so they stand out"><input type="checkbox" id="weMark"> Mark</label></div>
+      <div class="row"><label>Weekend</label><span class="wedays" id="weDays" title="Click the days that are the weekend; the rest are work days."></span></div>
+      <div class="row"><label for="weMark">Mark weekend</label><input type="checkbox" id="weMark" title="Hatch weekend days so they stand out"></div>
       <div class="row" id="ptoRow"><label for="ptoTitle">PTO title</label><input type="text" id="ptoTitle" placeholder="e.g. PTO" style="flex:1" title="All-day events whose title is exactly this shade the day (in the color on the right) instead of showing a bubble. Works for every calendar, shown or hidden."><button class="swatchbtn" id="ptoSwatch" title="PTO shading color" aria-label="PTO shading color"></button></div>
       <div class="row" id="holRow"><label for="holTitle">Holiday title</label><input type="text" id="holTitle" placeholder="e.g. Holiday" style="flex:1" title="All-day events whose title is exactly this shade the day (in the color on the right) instead of showing a bubble. Works for every calendar, shown or hidden."><button class="swatchbtn" id="holSwatch" title="Holiday shading color" aria-label="Holiday shading color"></button></div>
       <div class="row" id="hlRow"><label for="hlText">Highlight</label><input type="text" id="hlText" placeholder="Keyword, e.g. conf* or launch" style="flex:1" title="All-day events whose title contains this text (case-sensitive; * matches anything, ? one character) use the color on the right, whatever calendar they come from."><button class="swatchbtn" id="hlSwatch" title="Highlight color" aria-label="Highlight color"></button></div>
@@ -270,7 +280,7 @@
 <script>
 /* ================= CONFIG ================= */
 // Kept in sync with the VERSION file by .githooks/pre-commit. Don't edit by hand.
-const APP_VERSION = "2.0.16";
+const APP_VERSION = "2.0.17";
 // Fallback CORS relays, used only when there's no API key (or for non-Google feeds).
 const PROXIES = [
   u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),

@@ -99,5 +99,7 @@ docker compose up -d                              # http://localhost:8082
 - Never hand-edit `APP_VERSION`, and don't create release tags by hand: the hook and the
   workflow own them. To pick a minor or major bump, edit `VERSION` and stage it. Pushing to
   `main` publishes a release, so it is outward-facing.
+- Form fields must be at least 16px on phones/touch screens (a media query sets this), or mobile
+  browsers zoom in on focus and stay zoomed. Don't use `100vw` for widths (it includes the scrollbar).
 - There's no test suite or linter. To verify a change, load the page, add a calendar and
   check that events render, on both desktop and mobile widths.
