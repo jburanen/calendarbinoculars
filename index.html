@@ -86,18 +86,15 @@
   /* Holiday and PTO days: whole day shaded (beats weekend/today/alt-month shading); PTO wins if both */
   .day.hol{background:var(--hol)!important}
   .day.pto{background:var(--pto)!important}
-  /* ...and outlined in a stronger shade of the chosen color, around the outer edge of each run of
-     adjacent shaded days only (oT/oR/oB/oL = draw that side; jR/jB = joins the next cell, so reach
-     over the grid line to meet its outline) */
+  /* ...and outlined in a stronger shade of the chosen color. Within a week row, adjacent shaded days
+     share one outline (oL/oR = draw that side; jR = joins the next cell, so reach over the grid line
+     to meet its outline); top and bottom are always drawn, so each row is boxed separately */
   .day.hol{--olc:var(--holLine)}
   .day.pto{--olc:var(--ptoLine)}
-  .day.ol::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;border:0 solid var(--olc);pointer-events:none;z-index:1}
-  .day.oT::after{border-top-width:2px}
+  .day.ol::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;border:2px solid var(--olc);border-left-width:0;border-right-width:0;pointer-events:none;z-index:1}
   .day.oR::after{border-right-width:2px}
-  .day.oB::after{border-bottom-width:2px}
   .day.oL::after{border-left-width:2px}
   .day.jR::after{right:-1px}
-  .day.jB::after{bottom:-1px}
   .day.today .num{color:var(--todayink);font-weight:700}
   .ev{position:relative;z-index:1;min-width:0;font-size:calc(11px * var(--fs,1));line-height:1.25;padding:2px 4px;margin:1px 3px;border-radius:4px;
       overflow:hidden;display:block;white-space:nowrap;text-overflow:ellipsis;align-self:start;cursor:pointer}
@@ -266,7 +263,7 @@
 <script>
 /* ================= CONFIG ================= */
 // Kept in sync with the VERSION file by .githooks/pre-commit. Don't edit by hand.
-const APP_VERSION = "2.0.14";
+const APP_VERSION = "2.0.15";
 // Fallback CORS relays, used only when there's no API key (or for non-Google feeds).
 const PROXIES = [
   u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
@@ -913,11 +910,10 @@ function computeNumLayout(tight){
 }
 
 // Render one week row. days: 7 entries {dn|null, cls, label}. Events get fixed lanes so bars line up.
-// sh = {pto, hol, lo, hi}: the shaded-day sets, and the day range [lo,hi) drawn in this grid (so a
-// day ±7 counts as the cell above/below only when it is in the same grid).
-function weekRow(days, map, todayDN, sh){
-  const {pto,hol,lo,hi}=sh;
-  const kind=dn=>dn<lo||dn>=hi?null:pto.has(dn)?"pto":hol.has(dn)?"hol":null;
+// pto/hol: the shaded-day sets. A run of shaded days is outlined per week row: neighbors left and
+// right join up, but each row always gets its own top and bottom edge.
+function weekRow(days, map, todayDN, pto, hol){
+  const kind=i=>{ const dn=days[i]&&days[i].dn; return dn==null?null:pto.has(dn)?"pto":hol.has(dn)?"hol":null; };
   const segs=new Map();
   days.forEach((d,i)=>{ if(d.dn==null) return;
     for(const it of (map.get(d.dn)||[])){
@@ -936,12 +932,10 @@ function weekRow(days, map, todayDN, sh){
     if(d.dn==null){ c.className="day "+(d.cls||"blank"); row.appendChild(c); return; }
     const wd=wdOf(d.dn);
     c.className="day"+((wd===0||wd===6)?" we":"")+(d.dn===todayDN?" today":"")+(pto.has(d.dn)?" pto":"")+(hol.has(d.dn)?" hol":"")+(d.cls?" "+d.cls:"");
-    const k=kind(d.dn);
+    const k=kind(i);
     if(k){
-      const L=i>0&&kind(d.dn-1)===k, R=i<6&&kind(d.dn+1)===k, U=kind(d.dn-7)===k, D=kind(d.dn+7)===k;
-      c.classList.add("ol");
-      if(!U) c.classList.add("oT"); if(!R) c.classList.add("oR"); else c.classList.add("jR");
-      if(!D) c.classList.add("oB"); else c.classList.add("jB"); if(!L) c.classList.add("oL");
+      c.classList.add("ol", kind(i+1)===k?"jR":"oR");
+      if(kind(i-1)!==k) c.classList.add("oL");
     }
     const n=document.createElement("div"); n.className="num";
     if(d.label){ const b=document.createElement("b"); b.textContent=d.label; n.appendChild(b); }
@@ -1008,7 +1002,7 @@ function render(){
         if((((f.y-startY)*12+f.m-startM)%2)===1) cls.push("alt");
         days.push({dn, cls:cls.join(" "), label:(f.d===1||dn===winStart)?fmtS.format(new Date(f.y,f.m,1))+(f.m===0?" '"+String(f.y).slice(2):""):null});
       }
-      weeks.appendChild(weekRow(days,map,todayDN,{pto,hol,lo:winStart,hi:winEnd}));
+      weeks.appendChild(weekRow(days,map,todayDN,pto,hol));
     }
     box.appendChild(weeks); frag.appendChild(box);
   } else {
@@ -1035,7 +1029,7 @@ function render(){
       for(let w=-lead; w<dim; w+=7){
         const days=[];
         for(let k=0;k<7;k++){ const d=w+k; days.push(d>=0&&d<dim?{dn:firstDn+d}:{dn:null}); }
-        weeks.appendChild(weekRow(days,map,todayDN,{pto,hol,lo:firstDn,hi:firstDn+dim}));
+        weeks.appendChild(weekRow(days,map,todayDN,pto,hol));
       }
       sec.appendChild(weeks); wrap.appendChild(sec);
     }

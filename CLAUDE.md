@@ -66,10 +66,9 @@ docker compose up -d                              # http://localhost:8082
   set as `--pto` on every render). This scans every loaded calendar, hidden ones too.
 - **Holidays** work the same way: `cfg.hol` / `cfg.holColor` → a `hol` set, `.day.hol`, `--hol`.
   If an event matches both titles, PTO wins; if a day has both, its PTO shading wins.
-- Each run of adjacent PTO (or holiday) days gets a 2px outline (`--ptoLine` / `--holLine`, a
-  stronger `ptoTint(color, true)`) around its outer edge only. `weekRow()` works out which sides
-  to draw from the neighbors at ±1 and ±7 days that are in the same grid (`sh.lo`–`sh.hi`), and
-  draws them with a `.day.ol::after` overlay.
+- Each run of PTO (or holiday) days in a week row gets a 2px outline (`--ptoLine` / `--holLine`,
+  a stronger `ptoTint(color, true)`) around its outer edge, drawn by a `.day.ol::after` overlay.
+  Only left/right neighbors join up (`weekRow()`); every row keeps its own top and bottom edge.
 - **Highlight:** an all-day event whose title contains `cfg.hlText` (case-sensitive; `*` and `?` are
   wildcards, see `hlMatcher()`) is drawn in `cfg.hlColor`, whatever its calendar. PTO wins over
   it, and hidden calendars stay hidden. `colorPicker(cur, pick)` is shared with calendar colors.
